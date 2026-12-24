@@ -16,7 +16,7 @@ from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from .forms import AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm
+from .forms import AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
 from .models import AuditLog, CannedResponse, Department, Notification, Profile, Rating, Ticket, TicketAttachment, TicketCategory, TicketMessage, TicketPriority, TicketStatus
 from .forms import TicketRoutingForm
 
@@ -26,7 +26,7 @@ def profile(user):
 
 
 def is_staff(user):
-    return user.is_superuser or profile(user).role in ('agent', 'admin')
+    return user.is_authenticated and (user.is_superuser or profile(user).role in ('agent', 'admin'))
 
 
 def is_admin(user):
@@ -45,6 +45,8 @@ def notify(user, ticket, text):
 
 
 def audit(actor, action, ticket=None, **details):
+    if not actor or not actor.is_authenticated:
+        actor = None
     AuditLog.objects.create(actor=actor, ticket=ticket, action=action, details=details)
 
 
@@ -115,12 +117,12 @@ def ticket_list(request):
     return render(request, 'supportdesk/tickets.html', base(request, tickets=page, filter_query=filters.urlencode(), categories=TicketCategory.objects.filter(active=True), statuses=TicketStatus.objects.all(), priorities=TicketPriority.objects.all(), title='Ticket queue' if is_staff(request.user) else 'My tickets'))
 
 
-@login_required
 @require_http_methods(['GET', 'POST'])
 def ticket_create(request):
     if is_staff(request.user):
         return HttpResponse('Only customers can submit tickets.', status=403)
-    form = TicketForm(request.POST if request.method == 'POST' else None)
+    form_class = TicketForm if request.user.is_authenticated else GuestTicketForm
+    form = form_class(request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
         uploads = request.FILES.getlist('attachments')
         if any(upload.size > 2 * 1024 * 1024 for upload in uploads):
@@ -128,15 +130,22 @@ def ticket_create(request):
             return render(request, 'supportdesk/ticket_form.html', base(request, form=form, title='Create ticket'))
         with transaction.atomic():
             ticket = form.save(commit=False)
-            ticket.customer = request.user
+            if request.user.is_authenticated:
+                ticket.customer = request.user
             ticket.status = TicketStatus.objects.get(slug='pending')
             ticket.save()
-            message = TicketMessage.objects.create(ticket=ticket, author=request.user, body=ticket.description)
+            message = TicketMessage.objects.create(
+                ticket=ticket,
+                author=request.user if request.user.is_authenticated else None,
+                body=ticket.description,
+            )
             for upload in uploads:
                 TicketAttachment.objects.create(message=message, file=upload)
             audit(request.user, 'ticket_created', ticket, subject=ticket.subject)
             for agent in User.objects.filter(support_profile__role__in=['agent', 'admin'], is_active=True): notify(agent, ticket, f'{ticket.number} is waiting for support.')
-        return redirect('supportdesk:ticket_detail', pk=ticket.pk)
+        if request.user.is_authenticated:
+            return redirect('supportdesk:ticket_detail', pk=ticket.pk)
+        return render(request, 'supportdesk/ticket_submitted.html', base(request, ticket=ticket, title='Request received'))
     return render(request, 'supportdesk/ticket_form.html', base(request, form=form, title='Submit a support request'))
 
 

@@ -143,8 +143,25 @@ class SupportDeskFlowTests(TestCase):
         self.assertEqual(self.client.post('/supportdesk/password/change/', {'old_password':'ChangeMe123!', 'new_password1':'Xy7!qR9#pL2@vN','new_password2':'Xy7!qR9#pL2@vN'}).status_code, 302)
         self.assertFalse(Profile.objects.get(user=self.customer).must_change_password)
 
-    def test_guest_must_sign_in_to_submit(self):
-        self.assertRedirects(self.client.get('/supportdesk/submit/'),'/supportdesk/login/?next=/supportdesk/submit/')
-        self.assertEqual(self.client.post('/supportdesk/submit/',{'subject':'Guest issue'}).status_code,302)
-        self.assertFalse(Ticket.objects.exists())
-        self.assertNotContains(self.client.get('/supportdesk/'), 'Support queue')
+    def test_guest_can_open_and_submit_ticket_without_signing_in(self):
+        landing = self.client.get('/supportdesk/')
+        self.assertContains(landing, 'Submit a ticket')
+        self.assertContains(landing, 'href="/supportdesk/submit/"')
+        self.assertContains(self.client.get('/supportdesk/submit/'), 'Your name')
+        response = self.client.post('/supportdesk/submit/', {
+            'requester_name': 'Guest Customer',
+            'requester_email': 'guest@example.com',
+            'requester_phone': '555-0100',
+            'subject': 'Guest issue',
+            'description': 'I need help without an account.',
+            'category': self.category.pk,
+            'priority': self.priority.pk,
+            'department': self.department.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'supportdesk/ticket_submitted.html')
+        self.assertContains(response, 'Sign in')
+        ticket = Ticket.objects.get()
+        self.assertIsNone(ticket.customer)
+        self.assertEqual(ticket.requester_email, 'guest@example.com')
+        self.assertEqual(ticket.messages.count(), 1)
