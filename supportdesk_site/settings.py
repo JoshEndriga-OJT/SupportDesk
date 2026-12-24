@@ -5,7 +5,19 @@ BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
 SECRET_KEY = os.environ.get('SUPPORTDESK_SECRET_KEY', 'django-insecure-local-supportdesk-change-me')
 DEBUG = os.environ.get('SUPPORTDESK_DEBUG', '1') == '1'
-ALLOWED_HOSTS = [host for host in os.environ.get('SUPPORTDESK_HOSTS', '127.0.0.1,localhost').split(',') if host]
+
+
+def _hostname(value):
+    value = value.strip()
+    if not value:
+        return ''
+    return value.split('://', 1)[-1].split('/', 1)[0].split(':', 1)[0]
+
+
+configured_hosts = [_hostname(host) for host in os.environ.get('SUPPORTDESK_HOSTS', '127.0.0.1,localhost').split(',')]
+vercel_hosts = [_hostname(os.environ.get(name, '')) for name in ('VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL')]
+ALLOWED_HOSTS = [host for host in configured_hosts + vercel_hosts if host]
+CSRF_TRUSTED_ORIGINS = [f'https://{host}' for host in vercel_hosts if host]
 
 INSTALLED_APPS = ['django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions', 'django.contrib.messages', 'django.contrib.staticfiles', 'supportdesk']
 MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'whitenoise.middleware.WhiteNoiseMiddleware', 'django.contrib.sessions.middleware.SessionMiddleware', 'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware', 'django.contrib.auth.middleware.AuthenticationMiddleware', 'supportdesk.middleware.PasswordChangeRequiredMiddleware', 'django.contrib.messages.middleware.MessageMiddleware', 'django.middleware.clickjacking.XFrameOptionsMiddleware']
