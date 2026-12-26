@@ -94,6 +94,10 @@ document.addEventListener('DOMContentLoaded', function () {
           if (conversation.innerHTML !== data.html) {
             conversation.innerHTML = data.html;
           }
+          var notesList = document.querySelector('[data-notes-list]');
+          if (notesList && typeof data.notes_html === 'string' && notesList.innerHTML !== data.notes_html) {
+            notesList.innerHTML = data.notes_html;
+          }
           conversation.dataset.conversationCount = String(data.message_count);
           if (statusPill && data.status_name && statusPill.textContent !== data.status_name) {
             statusPill.textContent = data.status_name;

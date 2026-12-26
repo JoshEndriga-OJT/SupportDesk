@@ -97,9 +97,10 @@ def dashboard(request):
         'total': tickets.count(),
         **{slug: tickets.filter(status__slug=slug).count() for slug in ('pending','ongoing','done')},
     }
-    recent = tickets[:8]
+    recent = tickets.filter(status__is_closed=False)[:8]
+    done_tickets = tickets.filter(status__is_closed=True)[:8]
     satisfaction = Rating.objects.filter(ticket__in=tickets).aggregate(avg=Avg('score'))['avg']
-    return render(request, 'supportdesk/dashboard.html', base(request, stats=stats, recent=recent, satisfaction=satisfaction, title='Dashboard'))
+    return render(request, 'supportdesk/dashboard.html', base(request, stats=stats, recent=recent, done_tickets=done_tickets, satisfaction=satisfaction, title='Dashboard'))
 
 
 @login_required
@@ -113,9 +114,16 @@ def ticket_list(request):
         value = request.GET.get(query_key)
         if value and (key != 'category_id' or (value.isascii() and value.isdecimal() and len(value)<19)):
             qs = qs.filter(**{key: value})
-    page = Paginator(qs, 15).get_page(request.GET.get('page'))
+    qs = qs.order_by('status__is_closed', '-updated_at')
+    status_filter = request.GET.get('status')
+    if status_filter:
+        page = Paginator(qs, 15).get_page(request.GET.get('page'))
+        done_tickets = None
+    else:
+        page = Paginator(qs.filter(status__is_closed=False), 15).get_page(request.GET.get('page'))
+        done_tickets = qs.filter(status__is_closed=True)
     filters=request.GET.copy(); filters.pop('page',None)
-    return render(request, 'supportdesk/tickets.html', base(request, tickets=page, filter_query=filters.urlencode(), categories=TicketCategory.objects.filter(active=True), statuses=TicketStatus.objects.all(), priorities=TicketPriority.objects.all(), title='Ticket queue' if is_staff(request.user) else 'My tickets'))
+    return render(request, 'supportdesk/tickets.html', base(request, tickets=page, done_tickets=done_tickets, filter_query=filters.urlencode(), categories=TicketCategory.objects.filter(active=True), statuses=TicketStatus.objects.all(), priorities=TicketPriority.objects.all(), title='Ticket queue' if is_staff(request.user) else 'My tickets'))
 
 
 @require_http_methods(['GET', 'POST'])
@@ -159,10 +167,11 @@ def can_view(user, ticket):
 def ticket_detail(request, pk):
     ticket = get_object_or_404(Ticket.objects.select_related('customer', 'assigned_agent', 'department', 'category', 'priority', 'status'), pk=pk)
     if not can_view(request.user, ticket): raise Http404
-    messages_qs = ticket.messages.select_related('author').prefetch_related('attachments')
-    if not is_staff(request.user): messages_qs = messages_qs.filter(is_internal=False)
+    all_messages = ticket.messages.select_related('author').prefetch_related('attachments')
+    messages_qs = all_messages.filter(is_internal=False)
     staff = is_staff(request.user)
-    return render(request, 'supportdesk/ticket_detail.html', base(request, ticket=ticket, thread=messages_qs,
+    notes_qs = all_messages.filter(is_internal=True).order_by('-created_at') if staff else TicketMessage.objects.none()
+    return render(request, 'supportdesk/ticket_detail.html', base(request, ticket=ticket, thread=messages_qs, notes=notes_qs,
         reply_form=MessageForm(), staff=staff,
         note_form=InternalNoteForm(auto_id='note_%s') if staff and not ticket.status.is_closed else None,
         priority_form=TicketPriorityForm(instance=ticket) if staff and not ticket.status.is_closed else None,
@@ -177,11 +186,10 @@ def ticket_messages(request, pk):
     if not can_view(request.user, ticket):
         raise Http404
     staff = is_staff(request.user)
-    messages_qs = ticket.messages.select_related('author').prefetch_related('attachments')
-    if not staff:
-        messages_qs = messages_qs.filter(is_internal=False)
+    all_messages = ticket.messages.select_related('author').prefetch_related('attachments')
+    messages_qs = all_messages.filter(is_internal=False)
     html = render_to_string('supportdesk/_conversation.html', {'ticket': ticket, 'thread': messages_qs, 'staff': staff}, request=request)
-    response = JsonResponse({
+    data = {
         'html': html,
         'status_name': ticket.status.name,
         'status_slug': ticket.status.slug,
@@ -189,7 +197,12 @@ def ticket_messages(request, pk):
         'priority_slug': ticket.priority.slug,
         'is_closed': ticket.status.is_closed,
         'message_count': messages_qs.count(),
-    })
+    }
+    if staff:
+        notes_qs = all_messages.filter(is_internal=True).order_by('-created_at')
+        data['notes_html'] = render_to_string('supportdesk/_notes.html', {'notes': notes_qs}, request=request)
+        data['note_count'] = notes_qs.count()
+    response = JsonResponse(data)
     response['Cache-Control'] = 'private, no-store'
     return response
 

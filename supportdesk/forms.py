@@ -49,7 +49,7 @@ class InternalNoteForm(forms.ModelForm):
     class Meta:
         model = TicketMessage
         fields = ('body',)
-        widgets = {'body': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Staff-only note…'})}
+        widgets = {'body': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Write a private note…'})}
 
 
 class TicketRoutingForm(forms.ModelForm):

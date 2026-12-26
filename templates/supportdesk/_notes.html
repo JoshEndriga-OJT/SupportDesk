@@ -1,0 +1,1 @@
+{% for note in notes %}<div class="note-item"><div class="note-meta"><strong>Agent ({{ note.author.username }})</strong><time>{{ note.created_at|date:'M j, H:i' }}</time></div><div class="note-body">{{ note.body|linebreaksbr }}</div></div>{% empty %}<p class="note-empty">No private notes yet.</p>{% endfor %}
