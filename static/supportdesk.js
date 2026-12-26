@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  document.querySelectorAll('.reply textarea').forEach(function (textarea) {
+  document.querySelectorAll('.reply textarea, .internal-note-form textarea').forEach(function (textarea) {
     textarea.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();

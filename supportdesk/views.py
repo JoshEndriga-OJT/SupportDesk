@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from .forms import AgentAccountForm, AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
+from .forms import AgentAccountForm, AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, InternalNoteForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
 from .models import AuditLog, CannedResponse, Department, Notification, Profile, Rating, Ticket, TicketAttachment, TicketCategory, TicketMessage, TicketPriority, TicketStatus
 from .forms import TicketPriorityForm, TicketRoutingForm
 
@@ -163,7 +163,8 @@ def ticket_detail(request, pk):
     if not is_staff(request.user): messages_qs = messages_qs.filter(is_internal=False)
     staff = is_staff(request.user)
     return render(request, 'supportdesk/ticket_detail.html', base(request, ticket=ticket, thread=messages_qs,
-        reply_form=AgentMessageForm() if staff else MessageForm(), staff=staff,
+        reply_form=MessageForm(), staff=staff,
+        note_form=InternalNoteForm(auto_id='note_%s') if staff and not ticket.status.is_closed else None,
         priority_form=TicketPriorityForm(instance=ticket) if staff and not ticket.status.is_closed else None,
         routing_form=TicketRoutingForm(instance=ticket) if staff and not ticket.status.is_closed else None,
         canned=CannedResponse.objects.filter(active=True) if staff else CannedResponse.objects.none(),
@@ -225,7 +226,7 @@ def ticket_reply(request, pk):
         msg = form.save(commit=False)
         msg.ticket = ticket
         msg.author = request.user
-        msg.is_internal = bool(staff and form.cleaned_data.get('is_internal'))
+        msg.is_internal = bool(staff and request.POST.get('is_internal'))
         msg.save()
         if not msg.is_internal:
             fields = ['updated_at']

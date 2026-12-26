@@ -222,6 +222,8 @@ class SupportDeskFlowTests(TestCase):
         self.assertNotContains(detail, 'href="/supportdesk/reports/"')
         self.assertContains(detail, 'Refresh conversation')
         self.assertContains(detail, 'Update priority')
+        self.assertContains(detail, 'Add internal note')
+        self.assertNotContains(detail, 'type="checkbox" name="is_internal"')
         self.assertContains(detail, f'data-conversation-url="/supportdesk/tickets/{ticket.pk}/messages/"')
         refreshed = self.client.get(f'/supportdesk/tickets/{ticket.pk}/messages/')
         self.assertEqual(refreshed.status_code, 200)

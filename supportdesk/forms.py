@@ -45,6 +45,13 @@ class AgentMessageForm(MessageForm):
     is_internal = forms.BooleanField(required=False, label='Private internal note')
 
 
+class InternalNoteForm(forms.ModelForm):
+    class Meta:
+        model = TicketMessage
+        fields = ('body',)
+        widgets = {'body': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Staff-only note…'})}
+
+
 class TicketRoutingForm(forms.ModelForm):
     class Meta:
         model = Ticket
