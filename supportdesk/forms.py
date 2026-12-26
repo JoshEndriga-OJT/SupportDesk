@@ -67,10 +67,10 @@ class RatingForm(forms.ModelForm):
 class ProfileForm(forms.ModelForm):
     first_name = forms.CharField(required=False)
     last_name = forms.CharField(required=False)
-    email = forms.EmailField()
+
     class Meta:
         model = Profile
-        fields = ('email_notifications',)
+        fields = ()
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,15 +78,13 @@ class ProfileForm(forms.ModelForm):
         if user:
             self.fields['first_name'].initial = user.first_name
             self.fields['last_name'].initial = user.last_name
-            self.fields['email'].initial = user.email
 
     def save(self, commit=True):
         profile = super().save(commit=commit)
         if self.user:
             self.user.first_name = self.cleaned_data['first_name']
             self.user.last_name = self.cleaned_data['last_name']
-            self.user.email = self.cleaned_data['email']
-            self.user.save(update_fields=['first_name', 'last_name', 'email'])
+            self.user.save(update_fields=['first_name', 'last_name'])
         return profile
 
 

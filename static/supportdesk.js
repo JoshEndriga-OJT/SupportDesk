@@ -52,4 +52,83 @@ document.addEventListener('DOMContentLoaded', function () {
       form.submit();
     });
   });
+
+  document.querySelectorAll('.reply textarea').forEach(function (textarea) {
+    textarea.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        var form = textarea.closest('form');
+        if (!form || !textarea.value.trim()) return;
+        if (form.requestSubmit) {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      }
+    });
+  });
+
+  var conversation = document.querySelector('[data-conversation-url]');
+  if (conversation) {
+    var refreshUrl = conversation.dataset.conversationUrl;
+    var refreshBtn = document.querySelector('[data-refresh-conversation]');
+    var statusLabel = document.querySelector('[data-conversation-status]');
+    var statusPill = document.querySelector('.ticket-badges .pill');
+    var inFlight = false;
+    var isClosed = false;
+
+    var refreshConversation = function (manual) {
+      if (inFlight) return;
+      inFlight = true;
+      if (manual && refreshBtn) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = 'Refreshing…';
+      }
+      fetch(refreshUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Refresh failed');
+          return response.json();
+        })
+        .then(function (data) {
+          if (conversation.innerHTML !== data.html) {
+            conversation.innerHTML = data.html;
+          }
+          conversation.dataset.conversationCount = String(data.message_count);
+          if (statusPill && data.status_name && statusPill.textContent !== data.status_name) {
+            statusPill.textContent = data.status_name;
+          }
+          if (data.is_closed && !isClosed) {
+            isClosed = true;
+            if (statusLabel) statusLabel.textContent = 'Ticket is Done';
+          } else if (statusLabel && !isClosed) {
+            statusLabel.textContent = 'Auto-refreshes every 5s · Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          }
+        })
+        .catch(function () {
+          if (statusLabel) statusLabel.textContent = 'Auto-refresh paused (connection issue)';
+        })
+        .finally(function () {
+          inFlight = false;
+          if (refreshBtn) {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = 'Refresh conversation';
+          }
+        });
+    };
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        refreshConversation(true);
+      });
+    }
+
+    var timer = window.setInterval(function () {
+      if (document.hidden || isClosed) return;
+      refreshConversation(false);
+    }, 5000);
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && !isClosed) refreshConversation(false);
+    });
+  }
 });

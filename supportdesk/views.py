@@ -14,6 +14,7 @@ import csv
 from django.conf import settings
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from .forms import AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
@@ -169,6 +170,24 @@ def ticket_detail(request, pk):
 
 
 @login_required
+def ticket_messages(request, pk):
+    if not is_staff(request.user):
+        return JsonResponse({'error': 'Forbidden'}, status=403)
+    ticket = get_object_or_404(Ticket.objects.select_related('customer', 'status', 'priority'), pk=pk)
+    messages_qs = ticket.messages.select_related('author').prefetch_related('attachments')
+    html = render_to_string('supportdesk/_conversation.html', {'ticket': ticket, 'thread': messages_qs}, request=request)
+    response = JsonResponse({
+        'html': html,
+        'status_name': ticket.status.name,
+        'status_slug': ticket.status.slug,
+        'is_closed': ticket.status.is_closed,
+        'message_count': messages_qs.count(),
+    })
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
 @require_http_methods(['GET', 'HEAD'])
 def ticket_attachment(request, pk):
     from pathlib import PurePosixPath
@@ -271,7 +290,6 @@ def notifications(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def profile_settings(request):
-    if not is_staff(request.user): return HttpResponse('Forbidden', status=403)
     obj = profile(request.user); form = ProfileForm(request.POST or None, instance=obj, user=request.user)
     if request.method == 'POST' and form.is_valid(): form.save(); messages.success(request, 'Profile updated.'); return redirect('supportdesk:profile')
     return render(request, 'supportdesk/profile.html', base(request, form=form, title='Profile settings'))

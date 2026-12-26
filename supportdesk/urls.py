@@ -17,6 +17,7 @@ urlpatterns = [
     path('submit/', views.ticket_create, name='submit'),
     path('tickets/new/', views.ticket_create, name='ticket_create'),
     path('tickets/<int:pk>/', views.ticket_detail, name='ticket_detail'),
+    path('tickets/<int:pk>/messages/', views.ticket_messages, name='ticket_messages'),
     path('tickets/<int:pk>/reply/', views.ticket_reply, name='ticket_reply'),
     path('tickets/<int:pk>/update/', views.ticket_update, name='ticket_update'),
     path('tickets/<int:pk>/routing/', views.ticket_routing, name='ticket_routing'),
