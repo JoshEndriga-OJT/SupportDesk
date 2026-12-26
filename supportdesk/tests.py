@@ -20,6 +20,7 @@ class SupportDeskFlowTests(TestCase):
         Profile.objects.filter(user=self.admin).update(role='admin')
         self.category = TicketCategory.objects.create(name='Technical')
         self.department = Department.objects.create(name='Support')
+        self.medium_priority = TicketPriority.objects.create(name='Medium', slug='medium', sort_order=2)
         self.priority = TicketPriority.objects.create(name='Urgent', slug='urgent', sort_order=1)
         self.statuses = {s.slug:s for s in TicketStatus.objects.all()}
         self.statuses['new'] = self.statuses.get('pending') or TicketStatus.objects.create(name='New',slug='new')
@@ -32,6 +33,8 @@ class SupportDeskFlowTests(TestCase):
         ticket = Ticket.objects.get()
         self.assertEqual(ticket.customer, self.customer)
         self.assertEqual(ticket.status.slug, 'pending')
+        self.assertEqual(ticket.priority, self.medium_priority)
+        self.assertIsNone(ticket.department)
         self.assertEqual(ticket.messages.count(), 1)
         attachment=ticket.messages.get().attachments.get()
         attachment_url=f'/supportdesk/attachments/{attachment.pk}/'
@@ -155,8 +158,6 @@ class SupportDeskFlowTests(TestCase):
             'subject': 'Guest issue',
             'description': 'I need help without an account.',
             'category': self.category.pk,
-            'priority': self.priority.pk,
-            'department': self.department.pk,
         })
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'supportdesk/ticket_submitted.html')
@@ -166,4 +167,6 @@ class SupportDeskFlowTests(TestCase):
         ticket = Ticket.objects.get()
         self.assertIsNone(ticket.customer)
         self.assertEqual(ticket.requester_email, 'guest@example.com')
+        self.assertEqual(ticket.priority, self.medium_priority)
+        self.assertIsNone(ticket.department)
         self.assertEqual(ticket.messages.count(), 1)

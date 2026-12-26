@@ -19,7 +19,7 @@ class SupportLoginForm(AuthenticationForm):
 class TicketForm(forms.ModelForm):
     class Meta:
         model = Ticket
-        fields = ('subject', 'description', 'category', 'priority', 'department')
+        fields = ('subject', 'description', 'category')
         widgets = {'description': forms.Textarea(attrs={'rows': 7})}
 
 
@@ -30,7 +30,7 @@ class GuestTicketForm(forms.ModelForm):
 
     class Meta:
         model = Ticket
-        fields = ('requester_name', 'requester_email', 'requester_phone', 'subject', 'description', 'category', 'priority', 'department')
+        fields = ('requester_name', 'requester_email', 'requester_phone', 'subject', 'description', 'category')
         widgets = {'description': forms.Textarea(attrs={'rows': 7})}
 
 

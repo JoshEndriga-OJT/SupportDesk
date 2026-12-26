@@ -132,6 +132,7 @@ def ticket_create(request):
             ticket = form.save(commit=False)
             if request.user.is_authenticated:
                 ticket.customer = request.user
+            ticket.priority = TicketPriority.objects.get(slug='medium')
             ticket.status = TicketStatus.objects.get(slug='pending')
             ticket.save()
             message = TicketMessage.objects.create(
