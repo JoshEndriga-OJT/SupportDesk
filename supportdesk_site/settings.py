@@ -26,6 +26,11 @@ ROOT_URLCONF = 'supportdesk_site.urls'
 WSGI_APPLICATION = 'supportdesk_site.wsgi.application'
 TEMPLATES = [{'BACKEND': 'django.template.backends.django.DjangoTemplates', 'DIRS': [PROJECT_DIR / 'templates'], 'APP_DIRS': True, 'OPTIONS': {'context_processors': ['django.template.context_processors.request', 'django.contrib.auth.context_processors.auth', 'django.contrib.messages.context_processors.messages']}}]
 database_url = next((os.environ.get(name, '').strip() for name in ('DATABASE_URL', 'POSTGRES_URL', 'POSTGRES_URL_NON_POOLING', 'POSTGRES_PRISMA_URL', 'POSTGRES_URL_NO_SSL', 'NEON_DATABASE_URL') if os.environ.get(name, '').strip()), '')
+postgres_host = os.environ.get('PGHOST') or os.environ.get('POSTGRES_HOST')
+postgres_database = os.environ.get('PGDATABASE') or os.environ.get('POSTGRES_DATABASE')
+postgres_user = os.environ.get('PGUSER') or os.environ.get('POSTGRES_USER')
+postgres_password = os.environ.get('PGPASSWORD') or os.environ.get('POSTGRES_PASSWORD')
+postgres_port = os.environ.get('PGPORT') or os.environ.get('POSTGRES_PORT') or '5432'
 if database_url.startswith(('postgres://', 'postgresql://')):
     database_parts = urlsplit(database_url)
     DATABASES = {'default': {
@@ -35,6 +40,16 @@ if database_url.startswith(('postgres://', 'postgresql://')):
         'PASSWORD': unquote(database_parts.password or ''),
         'HOST': database_parts.hostname or '',
         'PORT': str(database_parts.port or ''),
+        'OPTIONS': {'sslmode': 'require'},
+    }}
+elif postgres_host and postgres_database:
+    DATABASES = {'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': postgres_database,
+        'USER': postgres_user or '',
+        'PASSWORD': postgres_password or '',
+        'HOST': postgres_host,
+        'PORT': postgres_port,
         'OPTIONS': {'sslmode': 'require'},
     }}
 else:
