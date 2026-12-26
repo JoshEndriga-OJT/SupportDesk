@@ -21,6 +21,7 @@ urlpatterns = [
     path('tickets/<int:pk>/reply/', views.ticket_reply, name='ticket_reply'),
     path('tickets/<int:pk>/update/', views.ticket_update, name='ticket_update'),
     path('tickets/<int:pk>/routing/', views.ticket_routing, name='ticket_routing'),
+    path('tickets/<int:pk>/priority/', views.ticket_priority, name='ticket_priority'),
     path('attachments/<int:pk>/', views.ticket_attachment, name='ticket_attachment'),
     path('notifications/', views.notifications, name='notifications'),
     path('reports/', views.reports, name='reports'),

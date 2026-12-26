@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var refreshBtn = document.querySelector('[data-refresh-conversation]');
     var statusLabel = document.querySelector('[data-conversation-status]');
     var statusPill = document.querySelector('.ticket-badges .pill');
+    var priorityPill = document.querySelector('.ticket-badges .priority');
     var inFlight = false;
     var isClosed = false;
 
@@ -97,9 +98,22 @@ document.addEventListener('DOMContentLoaded', function () {
           if (statusPill && data.status_name && statusPill.textContent !== data.status_name) {
             statusPill.textContent = data.status_name;
           }
+          if (priorityPill && data.priority_name) {
+            priorityPill.textContent = data.priority_name;
+            if (data.priority_slug) {
+              priorityPill.className = 'priority ' + data.priority_slug;
+            }
+          }
           if (data.is_closed && !isClosed) {
             isClosed = true;
             if (statusLabel) statusLabel.textContent = 'Ticket is Done';
+            var replyForm = document.querySelector('form.reply');
+            if (replyForm) {
+              var notice = document.createElement('p');
+              notice.className = 'panel form-panel';
+              notice.textContent = 'This ticket is Done. The conversation is read-only.';
+              replyForm.replaceWith(notice);
+            }
           } else if (statusLabel && !isClosed) {
             statusLabel.textContent = 'Auto-refreshes every 5s · Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           }

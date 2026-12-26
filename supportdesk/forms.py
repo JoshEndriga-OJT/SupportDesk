@@ -57,6 +57,12 @@ class TicketRoutingForm(forms.ModelForm):
         self.fields['assigned_agent'].queryset = get_user_model().objects.filter(staff).order_by('username')
 
 
+class TicketPriorityForm(forms.ModelForm):
+    class Meta:
+        model = Ticket
+        fields = ('priority',)
+
+
 class RatingForm(forms.ModelForm):
     class Meta:
         model = Rating

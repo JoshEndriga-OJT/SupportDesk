@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from .forms import AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
 from .models import AuditLog, CannedResponse, Department, Notification, Profile, Rating, Ticket, TicketAttachment, TicketCategory, TicketMessage, TicketPriority, TicketStatus
-from .forms import TicketRoutingForm
+from .forms import TicketPriorityForm, TicketRoutingForm
 
 
 def profile(user):
@@ -164,6 +164,7 @@ def ticket_detail(request, pk):
     staff = is_staff(request.user)
     return render(request, 'supportdesk/ticket_detail.html', base(request, ticket=ticket, thread=messages_qs,
         reply_form=AgentMessageForm() if staff else MessageForm(), staff=staff,
+        priority_form=TicketPriorityForm(instance=ticket) if staff and not ticket.status.is_closed else None,
         routing_form=TicketRoutingForm(instance=ticket) if staff and not ticket.status.is_closed else None,
         canned=CannedResponse.objects.filter(active=True) if staff else CannedResponse.objects.none(),
         done_status_id=TicketStatus.objects.get(slug='done').pk if staff and ticket.status.slug == 'ongoing' else None, title=ticket.number))
@@ -171,15 +172,20 @@ def ticket_detail(request, pk):
 
 @login_required
 def ticket_messages(request, pk):
-    if not is_staff(request.user):
-        return JsonResponse({'error': 'Forbidden'}, status=403)
     ticket = get_object_or_404(Ticket.objects.select_related('customer', 'status', 'priority'), pk=pk)
+    if not can_view(request.user, ticket):
+        raise Http404
+    staff = is_staff(request.user)
     messages_qs = ticket.messages.select_related('author').prefetch_related('attachments')
-    html = render_to_string('supportdesk/_conversation.html', {'ticket': ticket, 'thread': messages_qs}, request=request)
+    if not staff:
+        messages_qs = messages_qs.filter(is_internal=False)
+    html = render_to_string('supportdesk/_conversation.html', {'ticket': ticket, 'thread': messages_qs, 'staff': staff}, request=request)
     response = JsonResponse({
         'html': html,
         'status_name': ticket.status.name,
         'status_slug': ticket.status.slug,
+        'priority_name': ticket.priority.name,
+        'priority_slug': ticket.priority.slug,
         'is_closed': ticket.status.is_closed,
         'message_count': messages_qs.count(),
     })
@@ -276,6 +282,25 @@ def ticket_routing(request, pk):
             form.save()
             audit(request.user, 'ticket_routed', ticket, fields=form.changed_data)
     messages.success(request, 'Ticket details saved.')
+    return redirect('supportdesk:ticket_detail', pk=pk)
+
+
+@login_required
+@require_http_methods(['POST'])
+def ticket_priority(request, pk):
+    if not is_staff(request.user): return HttpResponse('Forbidden', status=403)
+    with transaction.atomic():
+        ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
+        if ticket.status.is_closed:
+            return ticket_conflict(request, ticket, 'Done tickets are read-only.')
+        previous = ticket.priority.slug if ticket.priority_id else None
+        form = TicketPriorityForm(request.POST, instance=ticket)
+        if not form.is_valid():
+            return render(request, 'supportdesk/routing_errors.html', base(request, form=form, ticket=ticket, title='Check priority'), status=422)
+        if form.changed_data:
+            ticket = form.save()
+            audit(request.user, 'ticket_priority_updated', ticket, previous=previous, priority=ticket.priority.slug)
+    messages.success(request, f'Priority set to {ticket.priority.name}.')
     return redirect('supportdesk:ticket_detail', pk=pk)
 
 
