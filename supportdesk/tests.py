@@ -184,6 +184,15 @@ class SupportDeskFlowTests(TestCase):
         self.customer.refresh_from_db()
         self.assertEqual((self.customer.first_name, self.customer.last_name), ('Jane', 'Doe'))
         self.assertEqual(self.customer.email, 'customer@example.com')
+        self.client.force_login(self.agent)
+        agent_profile = self.client.get('/supportdesk/profile/')
+        self.assertContains(agent_profile, 'Account settings')
+        self.assertContains(agent_profile, 'name="username"')
+        self.assertContains(agent_profile, 'name="email"')
+        self.assertContains(agent_profile, 'name="old_password"')
+        self.assertEqual(self.client.post('/supportdesk/profile/', {'username': 'agent-updated', 'email': 'updated@example.com'}).status_code, 302)
+        self.agent.refresh_from_db()
+        self.assertEqual((self.agent.username, self.agent.email), ('agent-updated', 'updated@example.com'))
 
     def test_agent_nav_hides_reports_and_conversation_refresh_endpoint(self):
         ticket = Ticket.objects.create(subject='Live chat', description='Hello', customer=self.customer, category=self.category, priority=self.priority, status=self.statuses['new'])
@@ -206,6 +215,7 @@ class SupportDeskFlowTests(TestCase):
         self.assertEqual(customer_payload['message_count'], 2)
         self.assertIn('class="message outgoing"', customer_payload['html'].split('First message')[0].split('<article')[-1])
         self.assertIn('class="message agent"', customer_payload['html'].split('Agent reply')[0].split('<article')[-1])
+        self.assertIn(f'Agent ({self.agent.username})', customer_payload['html'])
         self.assertEqual(self.client.post(f'/supportdesk/tickets/{ticket.pk}/priority/', {'priority': self.medium_priority.pk}).status_code, 403)
         self.client.force_login(self.agent)
         detail = self.client.get(f'/supportdesk/tickets/{ticket.pk}/')

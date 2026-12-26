@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from .forms import AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
+from .forms import AgentAccountForm, AgentMessageForm, CategoryForm, CannedResponseForm, DepartmentForm, MessageForm, ProfileForm, AccountCreateForm, AccountEditForm, SupportLoginForm, TicketForm, GuestTicketForm
 from .models import AuditLog, CannedResponse, Department, Notification, Profile, Rating, Ticket, TicketAttachment, TicketCategory, TicketMessage, TicketPriority, TicketStatus
 from .forms import TicketPriorityForm, TicketRoutingForm
 
@@ -315,9 +315,17 @@ def notifications(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def profile_settings(request):
+    staff = is_staff(request.user)
+    if staff:
+        form = AgentAccountForm(request.POST or None, instance=request.user)
+        if request.method == 'POST' and form.is_valid():
+            form.save()
+            messages.success(request, 'Account settings updated.')
+            return redirect('supportdesk:profile')
+        return render(request, 'supportdesk/profile.html', base(request, form=form, password_form=PasswordChangeForm(request.user), staff=True, title='Account settings'))
     obj = profile(request.user); form = ProfileForm(request.POST or None, instance=obj, user=request.user)
     if request.method == 'POST' and form.is_valid(): form.save(); messages.success(request, 'Profile updated.'); return redirect('supportdesk:profile')
-    return render(request, 'supportdesk/profile.html', base(request, form=form, title='Profile settings'))
+    return render(request, 'supportdesk/profile.html', base(request, form=form, staff=False, title='Profile settings'))
 
 
 @login_required

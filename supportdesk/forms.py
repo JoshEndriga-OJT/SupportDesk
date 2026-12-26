@@ -94,6 +94,14 @@ class ProfileForm(forms.ModelForm):
         return profile
 
 
+class AgentAccountForm(forms.ModelForm):
+    email = forms.EmailField(required=False)
+
+    class Meta:
+        model = get_user_model()
+        fields = ('username', 'email')
+
+
 class DepartmentForm(forms.ModelForm):
     class Meta:
         model = Department
