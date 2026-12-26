@@ -25,7 +25,7 @@ MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'whitenoise.middl
 ROOT_URLCONF = 'supportdesk_site.urls'
 WSGI_APPLICATION = 'supportdesk_site.wsgi.application'
 TEMPLATES = [{'BACKEND': 'django.template.backends.django.DjangoTemplates', 'DIRS': [PROJECT_DIR / 'templates'], 'APP_DIRS': True, 'OPTIONS': {'context_processors': ['django.template.context_processors.request', 'django.contrib.auth.context_processors.auth', 'django.contrib.messages.context_processors.messages']}}]
-database_url = next((os.environ.get(name, '').strip() for name in ('DATABASE_URL', 'POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'NEON_DATABASE_URL') if os.environ.get(name, '').strip()), '')
+database_url = next((os.environ.get(name, '').strip() for name in ('DATABASE_URL', 'POSTGRES_URL', 'POSTGRES_URL_NON_POOLING', 'POSTGRES_PRISMA_URL', 'POSTGRES_URL_NO_SSL', 'NEON_DATABASE_URL') if os.environ.get(name, '').strip()), '')
 if database_url.startswith(('postgres://', 'postgresql://')):
     database_parts = urlsplit(database_url)
     DATABASES = {'default': {

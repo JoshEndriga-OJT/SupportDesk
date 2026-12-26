@@ -161,6 +161,8 @@ class SupportDeskFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'supportdesk/ticket_submitted.html')
         self.assertContains(response, 'Sign in')
+        self.assertContains(response, 'Ticket submitted successfully')
+        self.assertContains(response, 'I need help without an account.')
         ticket = Ticket.objects.get()
         self.assertIsNone(ticket.customer)
         self.assertEqual(ticket.requester_email, 'guest@example.com')

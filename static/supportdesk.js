@@ -19,4 +19,37 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     wrapper.appendChild(button);
   });
+
+  document.querySelectorAll('[data-ticket-review]').forEach(function (form) {
+    var modal = document.querySelector('[data-review-modal]');
+    if (!modal) return;
+    var confirmed = false;
+    form.addEventListener('submit', function (event) {
+      if (confirmed) return;
+      event.preventDefault();
+      ['requester_name', 'requester_email', 'requester_phone', 'subject', 'description', 'category'].forEach(function (name) {
+        var input = form.elements[name];
+        var output = modal.querySelector('[data-review-field="' + name + '"]');
+        if (!input || !output) return;
+        if (input.tagName === 'SELECT') {
+          output.textContent = input.options[input.selectedIndex].text;
+        } else {
+          output.textContent = input.value.trim() || 'Not provided';
+        }
+      });
+      modal.hidden = false;
+      modal.classList.add('is-open');
+      modal.querySelector('[data-review-confirm]').focus();
+    });
+    modal.querySelectorAll('[data-review-close]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        modal.hidden = true;
+        modal.classList.remove('is-open');
+      });
+    });
+    modal.querySelector('[data-review-confirm]').addEventListener('click', function () {
+      confirmed = true;
+      form.submit();
+    });
+  });
 });
