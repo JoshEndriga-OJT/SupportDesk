@@ -200,7 +200,7 @@ def ticket_messages(request, pk):
     }
     if staff:
         notes_qs = all_messages.filter(is_internal=True).order_by('-created_at')
-        data['notes_html'] = render_to_string('supportdesk/_notes.html', {'notes': notes_qs}, request=request)
+        data['notes_html'] = render_to_string('supportdesk/_notes.html', {'notes': notes_qs, 'ticket': ticket}, request=request)
         data['note_count'] = notes_qs.count()
     response = JsonResponse(data)
     response['Cache-Control'] = 'private, no-store'
@@ -258,6 +258,43 @@ def ticket_reply(request, pk):
             if recipient:
                 notify(recipient, ticket, f'New reply on {ticket.number}.')
         audit(request.user, 'internal_note' if msg.is_internal else 'message_added', ticket)
+    return redirect('supportdesk:ticket_detail', pk=pk)
+
+
+@login_required
+@require_http_methods(['POST'])
+def ticket_note_edit(request, pk, note_id):
+    if not is_staff(request.user):
+        return HttpResponse('Forbidden', status=403)
+    with transaction.atomic():
+        ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
+        if ticket.status.is_closed:
+            return ticket_conflict(request, ticket, 'Done tickets are read-only.')
+        note = get_object_or_404(TicketMessage, pk=note_id, ticket=ticket, is_internal=True)
+        body = request.POST.get('body', '').strip()
+        if not body:
+            messages.error(request, 'Note cannot be empty.')
+            return redirect('supportdesk:ticket_detail', pk=pk)
+        note.body = body
+        note.save(update_fields=['body'])
+        audit(request.user, 'internal_note_edited', ticket, note_id=note.pk)
+    messages.success(request, 'Note updated.')
+    return redirect('supportdesk:ticket_detail', pk=pk)
+
+
+@login_required
+@require_http_methods(['POST'])
+def ticket_note_delete(request, pk, note_id):
+    if not is_staff(request.user):
+        return HttpResponse('Forbidden', status=403)
+    with transaction.atomic():
+        ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
+        if ticket.status.is_closed:
+            return ticket_conflict(request, ticket, 'Done tickets are read-only.')
+        note = get_object_or_404(TicketMessage, pk=note_id, ticket=ticket, is_internal=True)
+        note.delete()
+        audit(request.user, 'internal_note_deleted', ticket, note_id=note_id)
+    messages.success(request, 'Note deleted.')
     return redirect('supportdesk:ticket_detail', pk=pk)
 
 

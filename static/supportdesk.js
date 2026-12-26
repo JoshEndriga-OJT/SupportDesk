@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
             conversation.innerHTML = data.html;
           }
           var notesList = document.querySelector('[data-notes-list]');
-          if (notesList && typeof data.notes_html === 'string' && notesList.innerHTML !== data.notes_html) {
+          if (notesList && typeof data.notes_html === 'string' && !notesList.querySelector('details.note-edit[open]') && notesList.innerHTML !== data.notes_html) {
             notesList.innerHTML = data.notes_html;
           }
           conversation.dataset.conversationCount = String(data.message_count);
